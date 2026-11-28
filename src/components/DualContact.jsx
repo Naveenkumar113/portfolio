@@ -26,8 +26,11 @@ export default function DualContact() {
   const [toastMsg, setToastMsg] = useState('');
   const [copiedField, setCopiedField] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitSuccess, setSubmitSuccess] = useState(null); // { mode, message }
+  const [submitSuccess, setSubmitSuccess] = useState(null); // { mode, recipient, message }
   const [submitError, setSubmitError] = useState(null);
+
+  // Configurable Webhook / API URL from environment
+  const WEBHOOK_URL = import.meta.env.VITE_INQUIRY_WEBHOOK_URL;
 
   // HR Form state
   const [hrForm, setHrForm] = useState({
@@ -41,7 +44,8 @@ export default function DualContact() {
   // Freelance Form state
   const [freelanceForm, setFreelanceForm] = useState({
     name: '',
-    contact: '', // email or phone
+    email: '',
+    phoneOrCompany: '',
     projectType: 'Full-Stack Web App',
     budget: 'Flexible / Discuss',
     message: '',
@@ -70,7 +74,50 @@ export default function DualContact() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   };
 
-  // 1. HR EMAIL DISPATCH (FormSubmit AJAX with Gmail / Mailto Fallback)
+  /**
+   * Unified Inquiry Dispatch Pipeline:
+   * 1. Attempts configured webhook (Google Apps Script / FastAPI backend) if VITE_INQUIRY_WEBHOOK_URL is set.
+   * 2. Defaults to FormSubmit AJAX endpoint for zero-config direct inbox delivery.
+   */
+  const sendInquiryPayload = async (payload) => {
+    const endpoint = WEBHOOK_URL || `https://formsubmit.co/ajax/${payload.targetInbox}`;
+    
+    // Format body for target endpoint
+    let body;
+    let headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+    if (WEBHOOK_URL) {
+      body = JSON.stringify(payload);
+    } else {
+      // FormSubmit formatted body
+      body = JSON.stringify({
+        ...payload,
+        name: payload.senderName,
+        email: payload.senderEmail,
+        company: payload.phoneOrCompany,
+        _subject: payload.subject,
+        _template: 'table',
+      });
+    }
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Delivery service responded with status ${response.status}`);
+    }
+
+    return await response.json().catch(() => ({ status: 'success' }));
+  };
+
+  // 1. HR EMAIL DISPATCH
   const handleHrEmailSubmit = async (e) => {
     e.preventDefault();
     setSubmitError(null);
@@ -90,44 +137,33 @@ export default function DualContact() {
       return;
     }
 
-    const targetEmail = 'naveenkumarstalin1@gmail.com';
+    const targetInbox = 'naveenkumarstalin1@gmail.com';
+    const payload = {
+      mode: 'HR',
+      senderName: hrForm.name.trim(),
+      senderEmail: hrForm.email.trim(),
+      phoneOrCompany: hrForm.company.trim() || 'N/A',
+      subject: `[HR INQUIRY] ${hrForm.name.trim()} - ${hrForm.role.trim() || 'Software Developer'}`,
+      message: hrForm.message.trim(),
+      targetInbox,
+      timestamp: new Date().toISOString(),
+    };
+
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({
-          name: hrForm.name.trim(),
-          email: hrForm.email.trim(),
-          company: hrForm.company.trim() || 'N/A',
-          role: hrForm.role.trim() || 'Full-Stack Software Developer',
-          message: hrForm.message.trim(),
-          _subject: `New HR Role Inquiry from ${hrForm.name.trim()} (${hrForm.company.trim() || 'Direct'})`,
-          _template: 'table',
-        }),
+      await sendInquiryPayload(payload);
+      fireCelebration();
+      setSubmitSuccess({
+        mode: 'hr',
+        recipient: targetInbox,
+        message: 'Sent to Inbox! Your inquiry was dispatched directly to Naveenkumar\'s Gmail.',
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        fireCelebration();
-        setSubmitSuccess({
-          mode: 'hr',
-          recipient: targetEmail,
-          message: 'Your inquiry was sent directly to Naveenkumar\'s Gmail inbox!',
-        });
-        setHrForm({ name: '', email: '', company: '', role: '', message: '' });
-      } else {
-        throw new Error(data.message || 'Form submission failed');
-      }
+      setHrForm({ name: '', email: '', company: '', role: '', message: '' });
     } catch (err) {
-      console.error('Email dispatch error:', err);
+      console.error('HR inquiry dispatch error:', err);
       setSubmitError(
-        'Automated dispatch encountered a network block. Use the fallback links below to send directly via Gmail or your mail app.'
+        'Direct automated dispatch encountered a network block. Use WhatsApp or the one-click Gmail compose link below.'
       );
     } finally {
       setIsSubmitting(false);
@@ -144,16 +180,16 @@ export default function DualContact() {
 
     const hrPhone = '9123596035';
     const text = encodeURIComponent(
-      `Hello Naveenkumar,\n\nName: ${hrForm.name.trim()}\nEmail: ${hrForm.email.trim() || 'N/A'}\nCompany: ${hrForm.company.trim() || 'N/A'}\nRole / Requirement: ${hrForm.role.trim() || 'Full-Stack Software Developer'}\n\nMessage:\n${hrForm.message.trim() || 'I am interested in scheduling a discussion regarding a software engineering position.'}`
+      `Hello Naveenkumar,\n\nName: ${hrForm.name.trim()}\nEmail: ${hrForm.email.trim() || 'N/A'}\nCompany: ${hrForm.company.trim() || 'N/A'}\nRole / Requirement: ${hrForm.role.trim() || 'Full-Stack Software Developer'}\n\nMessage:\n${hrForm.message.trim() || 'I would like to schedule a discussion regarding a software engineering position.'}`
     );
 
     window.open(`https://wa.me/91${hrPhone}?text=${text}`, '_blank');
     fireCelebration();
-    setToastMsg('Launching WhatsApp conversation...');
+    setToastMsg('Launching WhatsApp conversation (+91 9123596035)...');
     setTimeout(() => setToastMsg(''), 4000);
   };
 
-  // 3. FREELANCE EMAIL DISPATCH (FormSubmit AJAX)
+  // 3. FREELANCE EMAIL DISPATCH
   const handleFreelanceEmailSubmit = async (e) => {
     e.preventDefault();
     setSubmitError(null);
@@ -164,8 +200,8 @@ export default function DualContact() {
       setSubmitError('Please enter your name or company name.');
       return;
     }
-    if (!freelanceForm.contact.trim()) {
-      setSubmitError('Please provide your email or phone number for follow-up.');
+    if (!freelanceForm.email.trim() || !validateEmail(freelanceForm.email.trim())) {
+      setSubmitError('Please enter a valid email address so Naveenkumar can provide an estimate.');
       return;
     }
     if (!freelanceForm.message.trim()) {
@@ -173,50 +209,40 @@ export default function DualContact() {
       return;
     }
 
-    const targetEmail = 'naveenkumars.work@gmail.com';
+    const targetInbox = 'naveenkumars.work@gmail.com';
+    const payload = {
+      mode: 'FREELANCE',
+      senderName: freelanceForm.name.trim(),
+      senderEmail: freelanceForm.email.trim(),
+      phoneOrCompany: freelanceForm.phoneOrCompany.trim() || 'N/A',
+      subject: `[FREELANCE LEAD] ${freelanceForm.name.trim()} - ${freelanceForm.projectType}`,
+      message: freelanceForm.message.trim(),
+      targetInbox,
+      timestamp: new Date().toISOString(),
+    };
+
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({
-          name: freelanceForm.name.trim(),
-          contact: freelanceForm.contact.trim(),
-          projectType: freelanceForm.projectType,
-          budget: freelanceForm.budget,
-          message: freelanceForm.message.trim(),
-          _subject: `New Freelance Project Inquiry from ${freelanceForm.name.trim()} (${freelanceForm.projectType})`,
-          _template: 'table',
-        }),
+      await sendInquiryPayload(payload);
+      fireCelebration();
+      setSubmitSuccess({
+        mode: 'freelance',
+        recipient: targetInbox,
+        message: 'Sent to Inbox! Your project brief was dispatched directly to Naveenkumar\'s business inbox.',
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        fireCelebration();
-        setSubmitSuccess({
-          mode: 'freelance',
-          recipient: targetEmail,
-          message: 'Project brief sent directly to Naveenkumar\'s work inbox!',
-        });
-        setFreelanceForm({
-          name: '',
-          contact: '',
-          projectType: 'Full-Stack Web App',
-          budget: 'Flexible / Discuss',
-          message: '',
-        });
-      } else {
-        throw new Error(data.message || 'Freelance form submission failed');
-      }
+      setFreelanceForm({
+        name: '',
+        email: '',
+        phoneOrCompany: '',
+        projectType: 'Full-Stack Web App',
+        budget: 'Flexible / Discuss',
+        message: '',
+      });
     } catch (err) {
-      console.error('Freelance email dispatch error:', err);
+      console.error('Freelance inquiry dispatch error:', err);
       setSubmitError(
-        'Automated dispatch encountered a network block. Use WhatsApp or the direct email fallback links below.'
+        'Direct automated dispatch encountered a network block. Use WhatsApp or the one-click Gmail compose link below.'
       );
     } finally {
       setIsSubmitting(false);
@@ -233,16 +259,16 @@ export default function DualContact() {
 
     const businessPhone = '9344896035';
     const text = encodeURIComponent(
-      `Hi Naveenkumar,\n\nName: ${freelanceForm.name.trim()}\nContact: ${freelanceForm.contact.trim() || 'N/A'}\nProject Type: ${freelanceForm.projectType}\nBudget Scope: ${freelanceForm.budget}\n\nProject Details:\n${freelanceForm.message.trim() || 'I would like to discuss building a custom software application.'}`
+      `Hi Naveenkumar,\n\nName: ${freelanceForm.name.trim()}\nEmail: ${freelanceForm.email.trim() || 'N/A'}\nPhone/Company: ${freelanceForm.phoneOrCompany.trim() || 'N/A'}\nProject Type: ${freelanceForm.projectType}\nBudget Scope: ${freelanceForm.budget}\n\nProject Scope:\n${freelanceForm.message.trim() || 'I would like to discuss building a custom software application.'}`
     );
 
     window.open(`https://wa.me/91${businessPhone}?text=${text}`, '_blank');
     fireCelebration();
-    setToastMsg('Launching WhatsApp inquiry...');
+    setToastMsg('Launching WhatsApp inquiry (+91 9344896035)...');
     setTimeout(() => setToastMsg(''), 4000);
   };
 
-  // Fallback links generator
+  // Fallback direct links
   const getGmailWebLink = (targetEmail, subject, body) => {
     return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
@@ -268,13 +294,13 @@ export default function DualContact() {
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0A0A0A] border border-[#1F1F1F] text-[#f6570a] font-mono text-xs uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5" />
-            Direct Communications
+            Direct Communications Pipeline
           </div>
           <h2 className="font-heading text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
             Get In <span className="text-[#f6570a]">Touch</span>
           </h2>
           <p className="text-sm sm:text-base text-[#A1A1AA] max-w-lg mx-auto">
-            Choose your requirement below to route directly to my personal line or dedicated business channel.
+            Choose your requirement below to route directly to my personal line or dedicated business inbox.
           </p>
         </div>
 
@@ -332,7 +358,7 @@ export default function DualContact() {
                   Hiring for Software Developer / Full-Stack Roles?
                 </h3>
                 <p className="text-sm text-[#A1A1AA] max-w-xl mx-auto">
-                  Reach out directly on my personal line or email for interviews, resume details, and full-time roles.
+                  Reach out directly on my personal line or email for interviews, technical discussions, and full-time hiring.
                 </p>
               </div>
 
@@ -409,9 +435,9 @@ export default function DualContact() {
 
                   {/* Notice Period */}
                   <div className="p-4 rounded-xl bg-[#0D0D0D] border border-[#1F1F1F] space-y-1 text-xs">
-                    <span className="text-white font-semibold block">Notice Period & Joining:</span>
+                    <span className="text-white font-semibold block">Notice Period & Availability:</span>
                     <span className="text-[#A1A1AA]">
-                      Immediate / Flexible. Available for full-time on-site, hybrid, or remote positions.
+                      Immediate / Flexible. Available for full-time on-site, hybrid, or remote developer positions.
                     </span>
                   </div>
                 </TiltCard>
@@ -421,7 +447,7 @@ export default function DualContact() {
                   <div>
                     <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold mb-4 flex items-center gap-2">
                       <MessageSquare className="w-4 h-4" />
-                      Role Inquiry & Direct Dispatch
+                      Role Inquiry & Inbox Dispatch
                     </h4>
 
                     {/* Success Notice */}
@@ -431,7 +457,7 @@ export default function DualContact() {
                         <div className="space-y-1">
                           <p className="font-semibold text-white">{submitSuccess.message}</p>
                           <p className="text-[11px] text-emerald-400/80">
-                            Delivered to <strong>{submitSuccess.recipient}</strong>. You may also follow up on WhatsApp.
+                            Target: <strong>{submitSuccess.recipient}</strong>. You may also follow up immediately on WhatsApp.
                           </p>
                         </div>
                       </div>
@@ -448,21 +474,21 @@ export default function DualContact() {
                           <a
                             href={getGmailWebLink(
                               'naveenkumarstalin1@gmail.com',
-                              `Role Inquiry from ${hrForm.name || 'Recruiter'}`,
-                              hrForm.message || 'Inquiry message'
+                              `[HR INQUIRY] ${hrForm.name || 'Recruiter'} - ${hrForm.role || 'Software Developer'}`,
+                              hrForm.message || 'Role inquiry'
                             )}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
                           >
-                            <span>Open Gmail Web</span>
+                            <span>Open in Gmail</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                           <a
                             href={getMailtoLink(
                               'naveenkumarstalin1@gmail.com',
-                              `Role Inquiry from ${hrForm.name || 'Recruiter'}`,
-                              hrForm.message || 'Inquiry message'
+                              `[HR INQUIRY] ${hrForm.name || 'Recruiter'} - ${hrForm.role || 'Software Developer'}`,
+                              hrForm.message || 'Role inquiry'
                             )}
                             className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
                           >
@@ -528,7 +554,7 @@ export default function DualContact() {
                           rows={3}
                           value={hrForm.message}
                           onChange={(e) => setHrForm({ ...hrForm, message: e.target.value })}
-                          placeholder="We are impressed with your profile and would love to schedule a screening call regarding..."
+                          placeholder="We would love to discuss a software engineering opportunity with you regarding..."
                           className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors resize-none"
                         />
                       </div>
@@ -549,7 +575,7 @@ export default function DualContact() {
                           ) : (
                             <>
                               <Send className="w-3.5 h-3.5" />
-                              <span>Send to Email</span>
+                              <span>Send to Inbox</span>
                             </>
                           )}
                         </button>
@@ -561,7 +587,7 @@ export default function DualContact() {
                           className="w-full py-2.5 px-3 rounded-xl font-semibold uppercase tracking-wider text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 active:scale-95 transition-all flex items-center justify-center gap-1.5"
                         >
                           <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Send via WhatsApp</span>
+                          <span>WhatsApp Quick Chat</span>
                         </button>
                       </div>
                     </form>
@@ -574,7 +600,7 @@ export default function DualContact() {
                       <a
                         href={getGmailWebLink(
                           'naveenkumarstalin1@gmail.com',
-                          'Software Developer Role Inquiry',
+                          `[HR INQUIRY] ${hrForm.name || 'Recruiter'} - ${hrForm.role || 'Software Developer'}`,
                           hrForm.message || 'Hello Naveenkumar,'
                         )}
                         target="_blank"
@@ -587,7 +613,7 @@ export default function DualContact() {
                       <a
                         href={getMailtoLink(
                           'naveenkumarstalin1@gmail.com',
-                          'Software Developer Role Inquiry',
+                          `[HR INQUIRY] ${hrForm.name || 'Recruiter'} - ${hrForm.role || 'Software Developer'}`,
                           hrForm.message || 'Hello Naveenkumar,'
                         )}
                         className="text-[#A1A1AA] hover:text-white underline"
@@ -613,7 +639,7 @@ export default function DualContact() {
                   Need a Custom Website, Web App, or Business Automation?
                 </h3>
                 <p className="text-sm text-[#A1A1AA] max-w-xl mx-auto">
-                  Automated business operations via WhatsApp API & real-time web systems.
+                  Architecting modern web applications, real-time WebSocket portals, and automated business integrations.
                 </p>
               </div>
 
@@ -692,7 +718,7 @@ export default function DualContact() {
                   <div className="p-4 rounded-xl bg-[#0D0D0D] border border-[#1F1F1F] space-y-1 text-xs">
                     <span className="text-white font-semibold block">Turnaround & SLA:</span>
                     <span className="text-[#A1A1AA]">
-                      Fast estimation and modern full-stack development with guaranteed delivery.
+                      Fast estimation and modern full-stack development with guaranteed timeline and milestone delivery.
                     </span>
                   </div>
                 </TiltCard>
@@ -702,7 +728,7 @@ export default function DualContact() {
                   <div>
                     <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold mb-4 flex items-center gap-2">
                       <Building2 className="w-4 h-4" />
-                      Project Inquiry & Dispatch
+                      Project Inquiry & Inbox Dispatch
                     </h4>
 
                     {/* Success Notice */}
@@ -712,7 +738,7 @@ export default function DualContact() {
                         <div className="space-y-1">
                           <p className="font-semibold text-white">{submitSuccess.message}</p>
                           <p className="text-[11px] text-emerald-400/80">
-                            Delivered to <strong>{submitSuccess.recipient}</strong>. You may also follow up on WhatsApp.
+                            Target: <strong>{submitSuccess.recipient}</strong>. You may also follow up immediately on WhatsApp.
                           </p>
                         </div>
                       </div>
@@ -729,20 +755,20 @@ export default function DualContact() {
                           <a
                             href={getGmailWebLink(
                               'naveenkumars.work@gmail.com',
-                              `Freelance Inquiry from ${freelanceForm.name || 'Client'}`,
+                              `[FREELANCE LEAD] ${freelanceForm.name || 'Client'} - ${freelanceForm.projectType}`,
                               freelanceForm.message || 'Project inquiry'
                             )}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
                           >
-                            <span>Open Gmail Web</span>
+                            <span>Open in Gmail</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                           <a
                             href={getMailtoLink(
                               'naveenkumars.work@gmail.com',
-                              `Freelance Inquiry from ${freelanceForm.name || 'Client'}`,
+                              `[FREELANCE LEAD] ${freelanceForm.name || 'Client'} - ${freelanceForm.projectType}`,
                               freelanceForm.message || 'Project inquiry'
                             )}
                             className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
@@ -756,7 +782,7 @@ export default function DualContact() {
                     <form onSubmit={handleFreelanceEmailSubmit} className="space-y-3.5 text-xs font-mono">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[#A1A1AA] block mb-1">Your Name / Company *</label>
+                          <label className="text-[#A1A1AA] block mb-1">Your Name / Organization *</label>
                           <input
                             type="text"
                             required
@@ -767,19 +793,30 @@ export default function DualContact() {
                           />
                         </div>
                         <div>
-                          <label className="text-[#A1A1AA] block mb-1">Email / Phone *</label>
+                          <label className="text-[#A1A1AA] block mb-1">Your Email (for reply) *</label>
                           <input
-                            type="text"
+                            type="email"
                             required
-                            value={freelanceForm.contact}
-                            onChange={(e) => setFreelanceForm({ ...freelanceForm, contact: e.target.value })}
-                            placeholder="alex@brand.com or +91..."
+                            value={freelanceForm.email}
+                            onChange={(e) => setFreelanceForm({ ...freelanceForm, email: e.target.value })}
+                            placeholder="alex@business.com"
                             className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
                           />
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Phone or Company</label>
+                          <input
+                            type="text"
+                            value={freelanceForm.phoneOrCompany}
+                            onChange={(e) => setFreelanceForm({ ...freelanceForm, phoneOrCompany: e.target.value })}
+                            placeholder="e.g. +91 9876543210 or Acme Inc."
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+
                         <div>
                           <label className="text-[#A1A1AA] block mb-1">Project Type</label>
                           <select
@@ -794,20 +831,20 @@ export default function DualContact() {
                             <option>Custom SaaS Platform</option>
                           </select>
                         </div>
+                      </div>
 
-                        <div>
-                          <label className="text-[#A1A1AA] block mb-1">Budget</label>
-                          <select
-                            value={freelanceForm.budget}
-                            onChange={(e) => setFreelanceForm({ ...freelanceForm, budget: e.target.value })}
-                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
-                          >
-                            <option>Flexible / Discuss</option>
-                            <option>&lt; ₹25,000 / $300</option>
-                            <option>₹25,000 - ₹75,000</option>
-                            <option>₹75,000+ / $1,000+</option>
-                          </select>
-                        </div>
+                      <div>
+                        <label className="text-[#A1A1AA] block mb-1">Budget Expectation</label>
+                        <select
+                          value={freelanceForm.budget}
+                          onChange={(e) => setFreelanceForm({ ...freelanceForm, budget: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                        >
+                          <option>Flexible / Discuss</option>
+                          <option>&lt; ₹25,000 / $300</option>
+                          <option>₹25,000 - ₹75,000</option>
+                          <option>₹75,000+ / $1,000+</option>
+                        </select>
                       </div>
 
                       <div>
@@ -838,7 +875,7 @@ export default function DualContact() {
                           ) : (
                             <>
                               <Send className="w-3.5 h-3.5" />
-                              <span>Send to Email</span>
+                              <span>Send to Inbox</span>
                             </>
                           )}
                         </button>
@@ -850,7 +887,7 @@ export default function DualContact() {
                           className="w-full py-2.5 px-3 rounded-xl font-semibold uppercase tracking-wider text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 active:scale-95 transition-all flex items-center justify-center gap-1.5"
                         >
                           <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Send via WhatsApp</span>
+                          <span>WhatsApp Quick Chat</span>
                         </button>
                       </div>
                     </form>
@@ -863,7 +900,7 @@ export default function DualContact() {
                       <a
                         href={getGmailWebLink(
                           'naveenkumars.work@gmail.com',
-                          'Freelance Project Inquiry',
+                          `[FREELANCE LEAD] ${freelanceForm.name || 'Client'} - ${freelanceForm.projectType}`,
                           freelanceForm.message || 'Hello Naveenkumar,'
                         )}
                         target="_blank"
@@ -876,7 +913,7 @@ export default function DualContact() {
                       <a
                         href={getMailtoLink(
                           'naveenkumars.work@gmail.com',
-                          'Freelance Project Inquiry',
+                          `[FREELANCE LEAD] ${freelanceForm.name || 'Client'} - ${freelanceForm.projectType}`,
                           freelanceForm.message || 'Hello Naveenkumar,'
                         )}
                         className="text-[#A1A1AA] hover:text-white underline"
