@@ -7,4 +7,15 @@ export default defineConfig({
     port: 3000,
     open: false,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ['three'],
+          vendor: ['react', 'react-dom', 'framer-motion', 'lucide-react', 'canvas-confetti'],
+        },
+      },
+    },
+    chunkSizeWarningLimit: 1000,
+  },
 });

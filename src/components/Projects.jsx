@@ -6,7 +6,7 @@ import TiltCard from './TiltCard';
 
 export default function Projects() {
   return (
-    <section id="projects" className="relative py-24 z-10">
+    <section id="projects" className="relative py-24 z-10 scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Heading */}

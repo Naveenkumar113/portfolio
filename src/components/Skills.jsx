@@ -12,7 +12,7 @@ export default function Skills() {
   };
 
   return (
-    <section id="skills" className="relative py-24 z-10 border-t border-[#1F1F1F]">
+    <section id="skills" className="relative py-24 z-10 border-t border-[#1F1F1F] scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Heading */}

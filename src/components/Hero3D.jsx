@@ -15,7 +15,7 @@ export default function Hero3D({ onResumeOpen }) {
   return (
     <section
       id="about"
-      className="relative min-h-[92vh] pt-32 pb-16 flex items-center justify-center overflow-hidden"
+      className="relative min-h-[92vh] pt-32 pb-16 flex items-center justify-center overflow-hidden scroll-mt-24"
     >
       {/* Background Radial Glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#f6570a]/10 rounded-full blur-[140px] pointer-events-none" />

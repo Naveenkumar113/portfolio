@@ -59,6 +59,8 @@ export default function ResumeModal({ isOpen, onClose }) {
               <a
                 href="/resume.pdf"
                 download="Naveenkumar_S_Resume.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="px-3.5 py-1.5 rounded-lg bg-[#f6570a] hover:bg-[#ff6a24] text-white text-xs font-mono font-semibold flex items-center gap-1.5 shadow-[0_0_15px_rgba(246,87,10,0.3)] transition-all"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -181,6 +183,8 @@ export default function ResumeModal({ isOpen, onClose }) {
             <a
               href="/resume.pdf"
               download="Naveenkumar_S_Resume.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
               className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#f6570a] hover:bg-[#ff6a24] transition-all flex items-center gap-1.5 shadow-[0_0_15px_rgba(246,87,10,0.3)]"
             >
               <Download className="w-3.5 h-3.5" />

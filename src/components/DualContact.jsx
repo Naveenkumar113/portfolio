@@ -9,7 +9,11 @@ import {
   Sparkles, 
   Briefcase, 
   Building2, 
-  UserCheck 
+  UserCheck,
+  Loader2,
+  ExternalLink,
+  AlertCircle,
+  CheckCircle2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import TiltCard from './TiltCard';
@@ -18,13 +22,17 @@ export default function DualContact() {
   // Mode toggle: 'hr' (Job Opportunities) or 'freelance' (Business Projects)
   const [activeTab, setActiveTab] = useState('hr');
   
-  // Toast state
+  // Feedback states
   const [toastMsg, setToastMsg] = useState('');
   const [copiedField, setCopiedField] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(null); // { mode, message }
+  const [submitError, setSubmitError] = useState(null);
 
   // HR Form state
   const [hrForm, setHrForm] = useState({
     name: '',
+    email: '',
     company: '',
     role: '',
     message: '',
@@ -33,17 +41,18 @@ export default function DualContact() {
   // Freelance Form state
   const [freelanceForm, setFreelanceForm] = useState({
     name: '',
-    projectType: 'Web Application',
+    contact: '', // email or phone
+    projectType: 'Full-Stack Web App',
     budget: 'Flexible / Discuss',
     message: '',
   });
 
-  const fireConfetti = () => {
+  const fireCelebration = () => {
     confetti({
-      particleCount: 40,
-      spread: 60,
-      origin: { y: 0.8 },
-      colors: ['#f6570a', '#ffffff', '#ff874d'],
+      particleCount: 50,
+      spread: 70,
+      origin: { y: 0.7 },
+      colors: ['#f6570a', '#ffffff', '#ff874d', '#10b981'],
     });
   };
 
@@ -57,47 +66,193 @@ export default function DualContact() {
     }, 3000);
   };
 
-  // Submit HR Form
-  const handleHrSubmit = (e) => {
+  const validateEmail = (email) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
+
+  // 1. HR EMAIL DISPATCH (FormSubmit AJAX with Gmail / Mailto Fallback)
+  const handleHrEmailSubmit = async (e) => {
     e.preventDefault();
-    if (!hrForm.name || !hrForm.message) {
-      alert('Please fill in your name and message.');
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    // Validation
+    if (!hrForm.name.trim()) {
+      setSubmitError('Please enter your name.');
+      return;
+    }
+    if (!hrForm.email.trim() || !validateEmail(hrForm.email.trim())) {
+      setSubmitError('Please enter a valid email address so Naveenkumar can reply.');
+      return;
+    }
+    if (!hrForm.message.trim()) {
+      setSubmitError('Please enter your message or role requirements.');
       return;
     }
 
-    const hrEmail = 'naveenkumarstalin1@gmail.com';
-    const subject = encodeURIComponent(`Software Developer Role Inquiry from ${hrForm.name} (${hrForm.company || 'Direct'})`);
-    const body = encodeURIComponent(
-      `Hello Naveenkumar,\n\nMy name is ${hrForm.name}.\nCompany: ${hrForm.company || 'N/A'}\nRole / Requirement: ${hrForm.role || 'Full-Stack Developer'}\n\nMessage:\n${hrForm.message}\n\nLooking forward to speaking with you!`
-    );
+    const targetEmail = 'naveenkumarstalin1@gmail.com';
+    setIsSubmitting(true);
 
-    window.open(`mailto:${hrEmail}?subject=${subject}&body=${body}`, '_blank');
-    fireConfetti();
-    setToastMsg('Opening email client! You can also click the WhatsApp button for direct chat.');
-    setTimeout(() => setToastMsg(''), 5000);
+    try {
+      const response = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          name: hrForm.name.trim(),
+          email: hrForm.email.trim(),
+          company: hrForm.company.trim() || 'N/A',
+          role: hrForm.role.trim() || 'Full-Stack Software Developer',
+          message: hrForm.message.trim(),
+          _subject: `New HR Role Inquiry from ${hrForm.name.trim()} (${hrForm.company.trim() || 'Direct'})`,
+          _template: 'table',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        fireCelebration();
+        setSubmitSuccess({
+          mode: 'hr',
+          recipient: targetEmail,
+          message: 'Your inquiry was sent directly to Naveenkumar\'s Gmail inbox!',
+        });
+        setHrForm({ name: '', email: '', company: '', role: '', message: '' });
+      } else {
+        throw new Error(data.message || 'Form submission failed');
+      }
+    } catch (err) {
+      console.error('Email dispatch error:', err);
+      setSubmitError(
+        'Automated dispatch encountered a network block. Use the fallback links below to send directly via Gmail or your mail app.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Submit Freelance Form
-  const handleFreelanceSubmit = (e) => {
+  // 2. HR WHATSAPP DISPATCH
+  const handleHrWhatsApp = (e) => {
     e.preventDefault();
-    if (!freelanceForm.name || !freelanceForm.message) {
-      alert('Please enter your name and project details.');
+    if (!hrForm.name.trim()) {
+      setSubmitError('Please enter your name before sending via WhatsApp.');
+      return;
+    }
+
+    const hrPhone = '9123596035';
+    const text = encodeURIComponent(
+      `Hello Naveenkumar,\n\nName: ${hrForm.name.trim()}\nEmail: ${hrForm.email.trim() || 'N/A'}\nCompany: ${hrForm.company.trim() || 'N/A'}\nRole / Requirement: ${hrForm.role.trim() || 'Full-Stack Software Developer'}\n\nMessage:\n${hrForm.message.trim() || 'I am interested in scheduling a discussion regarding a software engineering position.'}`
+    );
+
+    window.open(`https://wa.me/91${hrPhone}?text=${text}`, '_blank');
+    fireCelebration();
+    setToastMsg('Launching WhatsApp conversation...');
+    setTimeout(() => setToastMsg(''), 4000);
+  };
+
+  // 3. FREELANCE EMAIL DISPATCH (FormSubmit AJAX)
+  const handleFreelanceEmailSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    // Validation
+    if (!freelanceForm.name.trim()) {
+      setSubmitError('Please enter your name or company name.');
+      return;
+    }
+    if (!freelanceForm.contact.trim()) {
+      setSubmitError('Please provide your email or phone number for follow-up.');
+      return;
+    }
+    if (!freelanceForm.message.trim()) {
+      setSubmitError('Please briefly describe your project scope.');
+      return;
+    }
+
+    const targetEmail = 'naveenkumars.work@gmail.com';
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          name: freelanceForm.name.trim(),
+          contact: freelanceForm.contact.trim(),
+          projectType: freelanceForm.projectType,
+          budget: freelanceForm.budget,
+          message: freelanceForm.message.trim(),
+          _subject: `New Freelance Project Inquiry from ${freelanceForm.name.trim()} (${freelanceForm.projectType})`,
+          _template: 'table',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        fireCelebration();
+        setSubmitSuccess({
+          mode: 'freelance',
+          recipient: targetEmail,
+          message: 'Project brief sent directly to Naveenkumar\'s work inbox!',
+        });
+        setFreelanceForm({
+          name: '',
+          contact: '',
+          projectType: 'Full-Stack Web App',
+          budget: 'Flexible / Discuss',
+          message: '',
+        });
+      } else {
+        throw new Error(data.message || 'Freelance form submission failed');
+      }
+    } catch (err) {
+      console.error('Freelance email dispatch error:', err);
+      setSubmitError(
+        'Automated dispatch encountered a network block. Use WhatsApp or the direct email fallback links below.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 4. FREELANCE WHATSAPP DISPATCH
+  const handleFreelanceWhatsApp = (e) => {
+    e.preventDefault();
+    if (!freelanceForm.name.trim()) {
+      setSubmitError('Please enter your name or business name before launching WhatsApp.');
       return;
     }
 
     const businessPhone = '9344896035';
-    const waText = encodeURIComponent(
-      `Hi Naveenkumar, I'm ${freelanceForm.name}. I'm interested in a ${freelanceForm.projectType} project. Details: ${freelanceForm.message}`
+    const text = encodeURIComponent(
+      `Hi Naveenkumar,\n\nName: ${freelanceForm.name.trim()}\nContact: ${freelanceForm.contact.trim() || 'N/A'}\nProject Type: ${freelanceForm.projectType}\nBudget Scope: ${freelanceForm.budget}\n\nProject Details:\n${freelanceForm.message.trim() || 'I would like to discuss building a custom software application.'}`
     );
 
-    window.open(`https://wa.me/91${businessPhone}?text=${waText}`, '_blank');
-    fireConfetti();
-    setToastMsg('Launching WhatsApp dispatch! Form dispatched successfully.');
-    setTimeout(() => setToastMsg(''), 5000);
+    window.open(`https://wa.me/91${businessPhone}?text=${text}`, '_blank');
+    fireCelebration();
+    setToastMsg('Launching WhatsApp inquiry...');
+    setTimeout(() => setToastMsg(''), 4000);
+  };
+
+  // Fallback links generator
+  const getGmailWebLink = (targetEmail, subject, body) => {
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const getMailtoLink = (targetEmail, subject, body) => {
+    return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
   return (
-    <section id="contact" className="relative py-24 z-10 border-t border-[#1F1F1F]">
+    <section id="contact" className="relative py-24 z-10 border-t border-[#1F1F1F] scroll-mt-24">
       
       {/* Toast Notification */}
       {toastMsg && (
@@ -128,7 +283,11 @@ export default function DualContact() {
           <div className="p-1.5 rounded-2xl bg-[#0A0A0A] border border-[#1F1F1F] inline-flex items-center gap-1.5 shadow-2xl">
             {/* Tab 1: HR & Job Opportunities */}
             <button
-              onClick={() => setActiveTab('hr')}
+              onClick={() => {
+                setActiveTab('hr');
+                setSubmitError(null);
+                setSubmitSuccess(null);
+              }}
               className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold tracking-wide transition-all duration-200 flex items-center gap-2 ${
                 activeTab === 'hr'
                   ? 'bg-[#f6570a] text-white shadow-[0_0_20px_rgba(246,87,10,0.4)]'
@@ -141,7 +300,11 @@ export default function DualContact() {
 
             {/* Tab 2: Freelance & Business */}
             <button
-              onClick={() => setActiveTab('freelance')}
+              onClick={() => {
+                setActiveTab('freelance');
+                setSubmitError(null);
+                setSubmitSuccess(null);
+              }}
               className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold tracking-wide transition-all duration-200 flex items-center gap-2 ${
                 activeTab === 'freelance'
                   ? 'bg-[#f6570a] text-white shadow-[0_0_20px_rgba(246,87,10,0.4)]'
@@ -176,7 +339,7 @@ export default function DualContact() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Left Card: Direct Contact Channels */}
-                <TiltCard intensity={10} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A] space-y-6">
+                <TiltCard intensity={8} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A] space-y-6">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold">
                     Direct HR Coordinates
                   </h4>
@@ -191,6 +354,7 @@ export default function DualContact() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => copyToClipboard('+919123596035', 'hr-phone')}
                           className="p-1.5 text-[#A1A1AA] hover:text-white rounded-lg hover:bg-white/5 transition-colors"
                           title="Copy phone"
@@ -211,7 +375,7 @@ export default function DualContact() {
 
                   {/* Email with One-Click Copy */}
                   <div className="space-y-2">
-                    <span className="text-xs text-[#71717A] block font-mono">Direct Email</span>
+                    <span className="text-xs text-[#71717A] block font-mono">Direct Personal Email</span>
                     <div className="flex items-center justify-between p-3 rounded-xl bg-black border border-[#1F1F1F]">
                       <div className="flex items-center gap-2 text-xs sm:text-sm font-mono text-white font-semibold truncate pr-2">
                         <Mail className="w-4 h-4 text-[#f6570a] shrink-0" />
@@ -219,6 +383,7 @@ export default function DualContact() {
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
+                          type="button"
                           onClick={() => copyToClipboard('naveenkumarstalin1@gmail.com', 'hr-email')}
                           className="p-1.5 text-[#A1A1AA] hover:text-white rounded-lg hover:bg-white/5 transition-colors"
                           title="Copy email"
@@ -226,10 +391,17 @@ export default function DualContact() {
                           {copiedField === 'hr-email' ? <Check className="w-4 h-4 text-[#f6570a]" /> : <Copy className="w-4 h-4" />}
                         </button>
                         <a
-                          href="mailto:naveenkumarstalin1@gmail.com"
+                          href={getGmailWebLink(
+                            'naveenkumarstalin1@gmail.com',
+                            'Software Developer Role Inquiry',
+                            'Hello Naveenkumar,\n\nWe would like to connect with you regarding a software engineering position.'
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#f6570a]/20 text-[#f6570a] border border-[#f6570a]/30 hover:bg-[#f6570a]/30 transition-colors"
+                          title="Open in Gmail Web"
                         >
-                          Mail
+                          Gmail ↗
                         </a>
                       </div>
                     </div>
@@ -244,69 +416,186 @@ export default function DualContact() {
                   </div>
                 </TiltCard>
 
-                {/* Right Card: Quick HR Message Dispatch */}
-                <TiltCard intensity={10} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A]">
-                  <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold mb-4 flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4" />
-                    Quick Role Inquiry Dispatch
-                  </h4>
+                {/* Right Card: Dual-Channel Message Dispatch Form */}
+                <TiltCard intensity={8} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A] flex flex-col justify-between">
+                  <div>
+                    <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold mb-4 flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4" />
+                      Role Inquiry & Direct Dispatch
+                    </h4>
 
-                  <form onSubmit={handleHrSubmit} className="space-y-4 text-xs font-mono">
-                    <div>
-                      <label className="text-[#A1A1AA] block mb-1">Your Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={hrForm.name}
-                        onChange={(e) => setHrForm({ ...hrForm, name: e.target.value })}
-                        placeholder="e.g. Technical Recruiter"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
-                      />
-                    </div>
+                    {/* Success Notice */}
+                    {submitSuccess && submitSuccess.mode === 'hr' && (
+                      <div className="mb-4 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/50 text-emerald-300 text-xs font-mono flex items-start gap-2.5 animate-in fade-in">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-semibold text-white">{submitSuccess.message}</p>
+                          <p className="text-[11px] text-emerald-400/80">
+                            Delivered to <strong>{submitSuccess.recipient}</strong>. You may also follow up on WhatsApp.
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
-                    <div className="grid grid-cols-2 gap-3">
+                    {/* Error Notice with Fallback Actions */}
+                    {submitError && (
+                      <div className="mb-4 p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/50 text-rose-300 text-xs font-mono space-y-2 animate-in fade-in">
+                        <div className="flex items-center gap-2 text-rose-200 font-semibold">
+                          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                          <span>{submitError}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                          <a
+                            href={getGmailWebLink(
+                              'naveenkumarstalin1@gmail.com',
+                              `Role Inquiry from ${hrForm.name || 'Recruiter'}`,
+                              hrForm.message || 'Inquiry message'
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
+                          >
+                            <span>Open Gmail Web</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                          <a
+                            href={getMailtoLink(
+                              'naveenkumarstalin1@gmail.com',
+                              `Role Inquiry from ${hrForm.name || 'Recruiter'}`,
+                              hrForm.message || 'Inquiry message'
+                            )}
+                            className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
+                          >
+                            <span>Default Mail App</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleHrEmailSubmit} className="space-y-3.5 text-xs font-mono">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Your Name *</label>
+                          <input
+                            type="text"
+                            required
+                            value={hrForm.name}
+                            onChange={(e) => setHrForm({ ...hrForm, name: e.target.value })}
+                            placeholder="e.g. Technical Recruiter"
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Your Email *</label>
+                          <input
+                            type="email"
+                            required
+                            value={hrForm.email}
+                            onChange={(e) => setHrForm({ ...hrForm, email: e.target.value })}
+                            placeholder="recruiter@company.com"
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Company / Org</label>
+                          <input
+                            type="text"
+                            value={hrForm.company}
+                            onChange={(e) => setHrForm({ ...hrForm, company: e.target.value })}
+                            placeholder="e.g. Acme Tech"
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Role Title</label>
+                          <input
+                            type="text"
+                            value={hrForm.role}
+                            onChange={(e) => setHrForm({ ...hrForm, role: e.target.value })}
+                            placeholder="e.g. Software Developer"
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+                      </div>
+
                       <div>
-                        <label className="text-[#A1A1AA] block mb-1">Company</label>
-                        <input
-                          type="text"
-                          value={hrForm.company}
-                          onChange={(e) => setHrForm({ ...hrForm, company: e.target.value })}
-                          placeholder="e.g. Acme Tech"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                        <label className="text-[#A1A1AA] block mb-1">Message / Job Description *</label>
+                        <textarea
+                          required
+                          rows={3}
+                          value={hrForm.message}
+                          onChange={(e) => setHrForm({ ...hrForm, message: e.target.value })}
+                          placeholder="We are impressed with your profile and would love to schedule a screening call regarding..."
+                          className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors resize-none"
                         />
                       </div>
-                      <div>
-                        <label className="text-[#A1A1AA] block mb-1">Role Title</label>
-                        <input
-                          type="text"
-                          value={hrForm.role}
-                          onChange={(e) => setHrForm({ ...hrForm, role: e.target.value })}
-                          placeholder="e.g. Software Developer"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
-                        />
+
+                      {/* TWO DISTINCT CHANNEL ACTIONS */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        {/* Channel 1: Real Email Inbox Delivery */}
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="w-full py-2.5 px-3 rounded-xl font-semibold uppercase tracking-wider text-white bg-[#f6570a] hover:bg-[#ff6a24] active:scale-95 transition-all shadow-[0_0_15px_rgba(246,87,10,0.3)] flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          {isSubmitting ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Sending...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Send to Email</span>
+                            </>
+                          )}
+                        </button>
+
+                        {/* Channel 2: WhatsApp Dispatch */}
+                        <button
+                          type="button"
+                          onClick={handleHrWhatsApp}
+                          className="w-full py-2.5 px-3 rounded-xl font-semibold uppercase tracking-wider text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Send via WhatsApp</span>
+                        </button>
                       </div>
-                    </div>
+                    </form>
+                  </div>
 
-                    <div>
-                      <label className="text-[#A1A1AA] block mb-1">Message / Job Description *</label>
-                      <textarea
-                        required
-                        rows={3}
-                        value={hrForm.message}
-                        onChange={(e) => setHrForm({ ...hrForm, message: e.target.value })}
-                        placeholder="We'd like to schedule a conversation regarding a Full-Stack Software Developer role..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors resize-none"
-                      />
+                  {/* Fallback client note */}
+                  <div className="pt-3 border-t border-[#1F1F1F] mt-3 flex items-center justify-between text-[11px] font-mono text-[#71717A]">
+                    <span>Or direct client:</span>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={getGmailWebLink(
+                          'naveenkumarstalin1@gmail.com',
+                          'Software Developer Role Inquiry',
+                          hrForm.message || 'Hello Naveenkumar,'
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#A1A1AA] hover:text-white underline"
+                      >
+                        Gmail Web
+                      </a>
+                      <span>•</span>
+                      <a
+                        href={getMailtoLink(
+                          'naveenkumarstalin1@gmail.com',
+                          'Software Developer Role Inquiry',
+                          hrForm.message || 'Hello Naveenkumar,'
+                        )}
+                        className="text-[#A1A1AA] hover:text-white underline"
+                      >
+                        Default Mail
+                      </a>
                     </div>
-
-                    <button
-                      type="submit"
-                      className="w-full py-3 rounded-xl font-semibold uppercase tracking-wider text-white bg-[#f6570a] hover:bg-[#ff6a24] active:scale-95 transition-all shadow-[0_0_20px_rgba(246,87,10,0.3)] flex items-center justify-center gap-2"
-                    >
-                      <Send className="w-4 h-4" />
-                      Send to Naveenkumar (Email / WA)
-                    </button>
-                  </form>
+                  </div>
                 </TiltCard>
 
               </div>
@@ -331,7 +620,7 @@ export default function DualContact() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
                 {/* Left Card: Business Direct Channels */}
-                <TiltCard intensity={10} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A] space-y-6">
+                <TiltCard intensity={8} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A] space-y-6">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold">
                     Business Inquiries
                   </h4>
@@ -346,6 +635,7 @@ export default function DualContact() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
+                          type="button"
                           onClick={() => copyToClipboard('+919344896035', 'biz-phone')}
                           className="p-1.5 text-[#A1A1AA] hover:text-white rounded-lg hover:bg-white/5 transition-colors"
                           title="Copy phone"
@@ -374,6 +664,7 @@ export default function DualContact() {
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
+                          type="button"
                           onClick={() => copyToClipboard('naveenkumars.work@gmail.com', 'biz-email')}
                           className="p-1.5 text-[#A1A1AA] hover:text-white rounded-lg hover:bg-white/5 transition-colors"
                           title="Copy email"
@@ -381,10 +672,17 @@ export default function DualContact() {
                           {copiedField === 'biz-email' ? <Check className="w-4 h-4 text-[#f6570a]" /> : <Copy className="w-4 h-4" />}
                         </button>
                         <a
-                          href="mailto:naveenkumars.work@gmail.com"
+                          href={getGmailWebLink(
+                            'naveenkumars.work@gmail.com',
+                            'Freelance Project Inquiry',
+                            'Hi Naveenkumar,\n\nWe have a project opportunity and would like to get a timeline & quote.'
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#f6570a]/20 text-[#f6570a] border border-[#f6570a]/30 hover:bg-[#f6570a]/30 transition-colors"
+                          title="Open in Gmail Web"
                         >
-                          Mail
+                          Gmail ↗
                         </a>
                       </div>
                     </div>
@@ -400,76 +698,193 @@ export default function DualContact() {
                 </TiltCard>
 
                 {/* Right Card: Interactive Project Inquiry Form */}
-                <TiltCard intensity={10} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A]">
-                  <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold mb-4 flex items-center gap-2">
-                    <Building2 className="w-4 h-4" />
-                    Interactive Project Inquiry Form
-                  </h4>
+                <TiltCard intensity={8} className="p-6 border border-[#1F1F1F] bg-[#0A0A0A] flex flex-col justify-between">
+                  <div>
+                    <h4 className="text-xs font-mono uppercase tracking-wider text-[#f6570a] font-bold mb-4 flex items-center gap-2">
+                      <Building2 className="w-4 h-4" />
+                      Project Inquiry & Dispatch
+                    </h4>
 
-                  <form onSubmit={handleFreelanceSubmit} className="space-y-4 text-xs font-mono">
-                    <div>
-                      <label className="text-[#A1A1AA] block mb-1">Your Name / Company *</label>
-                      <input
-                        type="text"
-                        required
-                        value={freelanceForm.name}
-                        onChange={(e) => setFreelanceForm({ ...freelanceForm, name: e.target.value })}
-                        placeholder="e.g. Alex Vance"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
-                      />
-                    </div>
+                    {/* Success Notice */}
+                    {submitSuccess && submitSuccess.mode === 'freelance' && (
+                      <div className="mb-4 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/50 text-emerald-300 text-xs font-mono flex items-start gap-2.5 animate-in fade-in">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-semibold text-white">{submitSuccess.message}</p>
+                          <p className="text-[11px] text-emerald-400/80">
+                            Delivered to <strong>{submitSuccess.recipient}</strong>. You may also follow up on WhatsApp.
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[#A1A1AA] block mb-1">Project Type</label>
-                        <select
-                          value={freelanceForm.projectType}
-                          onChange={(e) => setFreelanceForm({ ...freelanceForm, projectType: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
-                        >
-                          <option>Modern Website</option>
-                          <option>Full-Stack Web App</option>
-                          <option>WhatsApp Automation</option>
-                          <option>API / Backend System</option>
-                          <option>Custom SaaS Platform</option>
-                        </select>
+                    {/* Error Notice with Fallback Actions */}
+                    {submitError && (
+                      <div className="mb-4 p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/50 text-rose-300 text-xs font-mono space-y-2 animate-in fade-in">
+                        <div className="flex items-center gap-2 text-rose-200 font-semibold">
+                          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                          <span>{submitError}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                          <a
+                            href={getGmailWebLink(
+                              'naveenkumars.work@gmail.com',
+                              `Freelance Inquiry from ${freelanceForm.name || 'Client'}`,
+                              freelanceForm.message || 'Project inquiry'
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
+                          >
+                            <span>Open Gmail Web</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                          <a
+                            href={getMailtoLink(
+                              'naveenkumars.work@gmail.com',
+                              `Freelance Inquiry from ${freelanceForm.name || 'Client'}`,
+                              freelanceForm.message || 'Project inquiry'
+                            )}
+                            className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white flex items-center gap-1 transition-colors"
+                          >
+                            <span>Default Mail App</span>
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleFreelanceEmailSubmit} className="space-y-3.5 text-xs font-mono">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Your Name / Company *</label>
+                          <input
+                            type="text"
+                            required
+                            value={freelanceForm.name}
+                            onChange={(e) => setFreelanceForm({ ...freelanceForm, name: e.target.value })}
+                            placeholder="e.g. Alex Vance"
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Email / Phone *</label>
+                          <input
+                            type="text"
+                            required
+                            value={freelanceForm.contact}
+                            onChange={(e) => setFreelanceForm({ ...freelanceForm, contact: e.target.value })}
+                            placeholder="alex@brand.com or +91..."
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Project Type</label>
+                          <select
+                            value={freelanceForm.projectType}
+                            onChange={(e) => setFreelanceForm({ ...freelanceForm, projectType: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          >
+                            <option>Full-Stack Web App</option>
+                            <option>Modern Responsive Website</option>
+                            <option>WhatsApp API Automation</option>
+                            <option>API & Backend System</option>
+                            <option>Custom SaaS Platform</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-[#A1A1AA] block mb-1">Budget</label>
+                          <select
+                            value={freelanceForm.budget}
+                            onChange={(e) => setFreelanceForm({ ...freelanceForm, budget: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
+                          >
+                            <option>Flexible / Discuss</option>
+                            <option>&lt; ₹25,000 / $300</option>
+                            <option>₹25,000 - ₹75,000</option>
+                            <option>₹75,000+ / $1,000+</option>
+                          </select>
+                        </div>
                       </div>
 
                       <div>
-                        <label className="text-[#A1A1AA] block mb-1">Budget</label>
-                        <select
-                          value={freelanceForm.budget}
-                          onChange={(e) => setFreelanceForm({ ...freelanceForm, budget: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors"
-                        >
-                          <option>Flexible / Discuss</option>
-                          <option>&lt; ₹25,000 / $300</option>
-                          <option>₹25,000 - ₹75,000</option>
-                          <option>₹75,000+ / $1,000+</option>
-                        </select>
+                        <label className="text-[#A1A1AA] block mb-1">Project Scope & Deliverables *</label>
+                        <textarea
+                          required
+                          rows={3}
+                          value={freelanceForm.message}
+                          onChange={(e) => setFreelanceForm({ ...freelanceForm, message: e.target.value })}
+                          placeholder="Briefly describe what you'd like to build (e.g. e-commerce portal, automated tenant billing, dashboard)..."
+                          className="w-full px-3 py-2 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors resize-none"
+                        />
                       </div>
-                    </div>
 
-                    <div>
-                      <label className="text-[#A1A1AA] block mb-1">Project Scope & Deliverables *</label>
-                      <textarea
-                        required
-                        rows={3}
-                        value={freelanceForm.message}
-                        onChange={(e) => setFreelanceForm({ ...freelanceForm, message: e.target.value })}
-                        placeholder="Briefly describe what you'd like to build (e.g. e-commerce portal, automated tenant billing, dashboard)..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#1F1F1F] text-white focus:outline-none focus:border-[#f6570a] transition-colors resize-none"
-                      />
-                    </div>
+                      {/* TWO DISTINCT CHANNEL ACTIONS */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        {/* Channel 1: Real Email Inbox Delivery */}
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="w-full py-2.5 px-3 rounded-xl font-semibold uppercase tracking-wider text-white bg-[#f6570a] hover:bg-[#ff6a24] active:scale-95 transition-all shadow-[0_0_15px_rgba(246,87,10,0.3)] flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          {isSubmitting ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Sending...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Send to Email</span>
+                            </>
+                          )}
+                        </button>
 
-                    <button
-                      type="submit"
-                      className="w-full py-3 rounded-xl font-semibold uppercase tracking-wider text-white bg-[#f6570a] hover:bg-[#ff6a24] active:scale-95 transition-all shadow-[0_0_20px_rgba(246,87,10,0.3)] flex items-center justify-center gap-2"
-                    >
-                      <Send className="w-4 h-4" />
-                      Dispatch to Business Line (+91 9344896035)
-                    </button>
-                  </form>
+                        {/* Channel 2: WhatsApp Dispatch */}
+                        <button
+                          type="button"
+                          onClick={handleFreelanceWhatsApp}
+                          className="w-full py-2.5 px-3 rounded-xl font-semibold uppercase tracking-wider text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Send via WhatsApp</span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  {/* Fallback client note */}
+                  <div className="pt-3 border-t border-[#1F1F1F] mt-3 flex items-center justify-between text-[11px] font-mono text-[#71717A]">
+                    <span>Or direct client:</span>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={getGmailWebLink(
+                          'naveenkumars.work@gmail.com',
+                          'Freelance Project Inquiry',
+                          freelanceForm.message || 'Hello Naveenkumar,'
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#A1A1AA] hover:text-white underline"
+                      >
+                        Gmail Web
+                      </a>
+                      <span>•</span>
+                      <a
+                        href={getMailtoLink(
+                          'naveenkumars.work@gmail.com',
+                          'Freelance Project Inquiry',
+                          freelanceForm.message || 'Hello Naveenkumar,'
+                        )}
+                        className="text-[#A1A1AA] hover:text-white underline"
+                      >
+                        Default Mail
+                      </a>
+                    </div>
+                  </div>
                 </TiltCard>
 
               </div>
