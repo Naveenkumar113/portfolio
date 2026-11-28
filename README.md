@@ -1,34 +1,31 @@
 # Naveenkumar S. — Full-Stack Software Developer Portfolio
 
-A high-contrast, responsive personal portfolio web application built for **Naveenkumar S.** in React, Vite, and Tailwind CSS using the exact reference design (pure black `#000000`, dark matte cards `#0A0A0A` with `#1F1F1F` borders, vibrant `#f6570a` orange accents, and the interactive 3D wireframe geometric sphere + particle backdrop).
+A high-contrast, responsive personal portfolio web application built for **Naveenkumar S.** in React, Vite, Tailwind CSS, Express, and Three.js.
 
-## Architecture & Layout
-- **Visual Style:** Exact reference visual aesthetic with Three.js reactive 3D wireframe geometric sphere + subtle ambient particle cloud.
-- **Hero Section:**
-  - Status Pill: `"Available for Full-Time Roles & Freelance Projects"`
-  - Headline: `Naveenkumar S.`
-  - Sub-headline: `Full-Stack Software Developer`
-  - Crisp Bio: `"1.6+ years of production experience architecting scalable backends, real-time WebSocket systems, and responsive web applications with Python, FastAPI, React, and PostgreSQL."`
-  - 3D Floating Portrait Card with `/profile.png`, soft orange rim lighting, and orbiting tech badges (`Python`, `FastAPI`, `React.js`, `PostgreSQL`).
-- **Credentials Bento Strip:**
-  - `1.6+ Years` — Production Software Dev Experience
-  - `Full-Stack Architecture` — End-to-End Engineering
-  - `Real-Time Systems` — Bidirectional State Sync (WebSockets)
-  - `Live Production` — Deployed SaaS & Operations
-- **Featured Projects (`src/data/projects.js`):**
-  - `Sri Lakshmi PG & Property Management System` (Flagship Live Production build with live demo link).
-  - `ChronoLuxe — E-Commerce Watch Storefront` (Modular & easily removable entry).
-- **Core Skills:**
-  - Backend & APIs, Frontend & UI, Databases & Systems, Automation & Integration.
-- **Dual-Mode Contact Hub:**
-  - `For HR & Job Opportunities`: `+91 9123596035`, `naveenkumarstalin1@gmail.com`.
-  - `For Freelance & Business`: `+91 9344896035`, `naveenkumars.work@gmail.com`.
+## Architecture
+- **Frontend:** React 19, Vite, Tailwind CSS, Framer Motion, Three.js 3D WebGL background and perspective tilt cards.
+- **Backend / Server:** Express production server (`server.js`) serving static client builds, healthcheck endpoint (`/api/health`), and contact inquiry receiver (`/api/contact`).
+- **Cloud Deployment Config:** `vercel.json` for one-click Vercel hosting, plus GitHub Actions CI workflow (`.github/workflows/deploy.yml`).
+- **Official Resume:** [`public/resume.pdf`](public/resume.pdf) integrated for direct PDF downloads.
 
-## How to Run Locally
+## Scripts
 
 ```powershell
-cd F:\Profile
+# Install dependencies
+npm install
+
+# Start local client development server
 npm run dev
+
+# Build client production bundle
+npm run build
+
+# Start production Express server (serves dist on port 5000)
+npm start
 ```
 
-Visit: `http://localhost:5173/`
+## Cloud Deployment (Vercel)
+This repository is configured with `vercel.json` for instant deployment:
+1. Go to [Vercel](https://vercel.com/new).
+2. Import `https://github.com/Naveenkumar113/portfolio`.
+3. Click **Deploy**.
