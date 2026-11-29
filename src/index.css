@@ -2,9 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --accent-color: #f6570a;
+  --accent-glow: rgba(246, 87, 10, 0.35);
+  --accent-ink: #090401;
+}
+
 @layer base {
   * {
-    border-color: #1F1F1F;
+    border-color: rgba(255, 255, 255, 0.12);
   }
   
   html {
@@ -16,8 +22,17 @@
   body {
     background-color: #000000;
     color: #A1A1AA;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Figtree', 'Inter', sans-serif;
   }
+}
+
+.font-poster {
+  font-family: 'Archivo', sans-serif;
+  font-weight: 900;
+  font-variation-settings: 'wdth' 125, 'wght' 900;
+  line-height: 0.92;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
 }
 
 /* Custom Scrollbar */
@@ -32,5 +47,17 @@
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #f6570a;
+  background: var(--accent-color, #f6570a);
+}
+
+/* Animated Marching Ants pattern for Canvas Marquee Tool */
+@keyframes marchingAntsDash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.marching-ants-rect {
+  stroke-dasharray: 6 4;
+  animation: marchingAntsDash 0.8s linear infinite;
 }

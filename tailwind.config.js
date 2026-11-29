@@ -4,27 +4,27 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
         background: "#000000",
         surface: {
           DEFAULT: "#0A0A0A",
-          muted: "#121212",
+          elevated: "#111111",
+          muted: "#141416",
           card: "#0D0D0D",
         },
         border: {
+          DEFAULT: "rgba(255, 255, 255, 0.12)",
           subtle: "#1F1F1F",
-          glow: "#331606",
-          accent: "#f6570a",
+          strong: "rgba(255, 255, 255, 0.2)",
         },
         accent: {
-          DEFAULT: "#f6570a",
+          DEFAULT: "var(--accent-color, #f6570a)",
           hover: "#ff6a24",
-          light: "#ff874d",
-          dark: "#c44102",
-          glow: "rgba(246, 87, 10, 0.25)",
-          glowLg: "rgba(246, 87, 10, 0.45)",
+          ink: "var(--accent-ink, #090401)",
+          glow: "var(--accent-glow, rgba(246, 87, 10, 0.35))",
         },
         text: {
           primary: "#FFFFFF",
@@ -33,35 +33,31 @@ export default {
         }
       },
       fontFamily: {
-        heading: ["'Space Grotesk'", "'Plus Jakarta Sans'", "sans-serif"],
-        sans: ["'Inter'", "sans-serif"],
+        poster: ["'Archivo'", "sans-serif"],
+        heading: ["'Archivo'", "'Space Grotesk'", "sans-serif"],
+        sans: ["'Figtree'", "'Inter'", "sans-serif"],
         mono: ["'JetBrains Mono'", "monospace"],
       },
       boxShadow: {
-        'orange-glow': '0 0 25px rgba(246, 87, 10, 0.25)',
-        'orange-glow-lg': '0 0 50px rgba(246, 87, 10, 0.4)',
+        'accent-glow': '0 0 25px var(--accent-glow, rgba(246, 87, 10, 0.35))',
+        'accent-glow-lg': '0 0 50px var(--accent-glow, rgba(246, 87, 10, 0.45))',
         'card-dark': '0 20px 40px -15px rgba(0, 0, 0, 0.8)',
       },
       animation: {
-        'float-slow': 'floatSlow 6s ease-in-out infinite',
-        'float-reverse': 'floatReverse 7s ease-in-out infinite',
-        'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+        'pulse-glow': 'pulseGlow 2.5s ease-in-out infinite',
+        'marching-ants': 'marchingAnts 1s linear infinite',
       },
       keyframes: {
-        floatSlow: {
-          '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
-          '50%': { transform: 'translateY(-10px) rotate(1.5deg)' },
-        },
-        floatReverse: {
-          '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
-          '50%': { transform: 'translateY(10px) rotate(-1.5deg)' },
-        },
         pulseGlow: {
           '0%, 100%': { opacity: '0.4', transform: 'scale(1)' },
           '50%': { opacity: '0.8', transform: 'scale(1.05)' },
+        },
+        marchingAnts: {
+          '0%': { strokeDashoffset: '0' },
+          '100%': { strokeDashoffset: '12' },
         }
       }
     },
   },
   plugins: [],
-}
+};
